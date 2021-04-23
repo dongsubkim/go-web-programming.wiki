@@ -25,9 +25,21 @@ includes...
 ## 3.2 Go를 통해 제공하기
 - net/http 라이브러리는 HTTP 서버를 실행, 요청과 요청에 대한 응답
   - 멀티플렉서와 기본 멀티플렉서에 대한 인터페이스 제공
-### 3.2.1 Go 웹 서버 [예제 3-1]() [예제 3-2]()
+### 3.2.1 Go 웹 서버 
 - 웹 서버를 생성할 수 있는 라이브러리 셋을 제공
+- [예제 3-1](https://github.com/dongsubkim/go-web-programming/blob/main/Chapter_3_Handling_Requests/3_1_simplest/server.go)
 - 서버를 생성하고 `ListenAndServe`를 호출하면 서버 실행
 - 네트워크 주소가 비어있다면, 네트워크 인터페이스는 80 포트에서 동작
 - 핸들러 매개변수가 `nil`이라면, 기본적으로 기본 멀티플렉서인 `DefaultServeMux` 사용
+- [예제 3-2](https://github.com/dongsubkim/go-web-programming/blob/main/Chapter_3_Handling_Requests/3_2_configurable/server.go)
 - Go는 서버 Struct를 제공, 서버 설정에서 이러한 Struct 정보 필요
+### 3.2.2 HTTPS를 통해 제공하기
+- HTTPS는 비밀번호나 신용카드 정보와 같은 민감한 정보가 공유될 때 이용
+- 클라이언트와 서버 간 대화 정보를 암호화
+- HTTPS는 SSL의 상단에 위차한 HTTP 레이어(실제 Transport Security layer)
+- 웹 앱이 HTTPS를 통해 제공하려면 `ListenAndServeTLS` 함수를 이용
+- [SSL, TLS, 그리고 HTTPS](https://github.com/dongsubkim/go-web-programming/issues/1)
+- [예제 3-4](https://github.com/dongsubkim/go-web-programming/blob/main/Chapter_3_Handling_Requests/3_4_https/server.go)
+  - cert.pem 파일은 SSL 인증서
+  - key.pem은 서버를 위한 개인 키 
+  - 실제 운영 시에는 인증 기관으로부터 SSL 인증서 획득 
