@@ -22,3 +22,12 @@ includes...
   - 클라이언트 : Client, Response, Header, Request, Cookie
   - 서버 : Server, ServerMux, Handler/HandleFunc, ResponseWriter, Header, Request, Cookie
 - net/http 라이브러리는 서버에서 사용
+## 3.2 Go를 통해 제공하기
+- net/http 라이브러리는 HTTP 서버를 실행, 요청과 요청에 대한 응답
+  - 멀티플렉서와 기본 멀티플렉서에 대한 인터페이스 제공
+### 3.2.1 Go 웹 서버 [예제 3-1]() [예제 3-2]()
+- 웹 서버를 생성할 수 있는 라이브러리 셋을 제공
+- 서버를 생성하고 `ListenAndServe`를 호출하면 서버 실행
+- 네트워크 주소가 비어있다면, 네트워크 인터페이스는 80 포트에서 동작
+- 핸들러 매개변수가 `nil`이라면, 기본적으로 기본 멀티플렉서인 `DefaultServeMux` 사용
+- Go는 서버 Struct를 제공, 서버 설정에서 이러한 Struct 정보 필요
