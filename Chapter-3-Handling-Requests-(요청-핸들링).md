@@ -43,3 +43,109 @@ includes...
   - cert.pem 파일은 SSL 인증서
   - key.pem은 서버를 위한 개인 키 
   - 실제 운영 시에는 인증 기관으로부터 SSL 인증서 획득 
+- 개발 단계에서 인증서 사용 [예제 3-5](https://github.com/dongsubkim/go-web-programming/blob/main/Chapter_3_Handling_Requests/3_5_gencert/gencert.go)
+  - [SSL 인증서](https://github.com/dongsubkim/go-web-programming/issues/2): 기본적으로 확장 키를 사용해 서버 인증을 수행하는 X.509 인증서(crypto/x509 라이브러리를 이용해 생성)
+  - 인증서 생성을 위해 개인 키가 요청되면, 개인 키를 이용해 인증서를 만들고 파일로 저장 > 서버에 저장되는 개인 키
+  - 인증서 구조 설정
+    - 인증서 시리얼 번호(serial number) : 유니크 번호, 인증 기관 CA에 의해 발행, 매우 큰 정수 정보, 임의의 숫자로 생성
+    - 구별된 이름과 인증서 제목 설정
+    - 자격증이 발급된 날로부터 1년간 유효기간
+    - KeyUsage, ExtKeyUsage: X.509 인증서를 가리킴, 서버 인증을 위해 사용
+  - 개인 키 생성 필요
+    - crypto/rsa 라이브러리 이용, `GenerateKey`함수를 이용해 RSA 개인 키 생성
+  - `x509.CreateCertificate` 함수는 SSL 인증서를 만드는 함수
+    - DER로 포매팅된 조각을 만들기 위해 `Certificate` struct와 공개 키와 개인 키 포함
+  - encoding/pem 라이브러리를 이용해 인증서를 cert.pem 파일로 인코딩
+- 주의할 점: 인증서가 CA에 의해 인증되었다면 서버 인증서도 CA 인증서를 따라야 함
+## 3.3 핸들러와 핸들러 함수
+- 요청 시 서버가 어떠한 작업을 처리하게 하려면 핸들러가 필요
+### 3.3.1 핸들링 요청
+- Go에서 핸들러는 인터페이스 > 인터페이스는 `ServeHTTP`로 명명된 메소드
+  - 이 메소드는 두 개의 매개변수를 취함 : `HTTPResponseWriter` 인터페이스, `Request struct`를 가리키는 포인터
+  - `ServeHTTP`로 호출되는 메소드는 핸들러의 특징을 지님
+- `ServeMux`는 `Handler` 구조의 인스턴스이며, `DefaultServeMux`는 `ServeMux`의 인스턴스 > 핸들러 구조의 인스턴스
+- 핸들러는 특별한 타입 : 요청을 재지시할 때 다른 핸들러로 가리키는데 이는 핸들러가 URL에 따라 움직이기 때문
+- 만약 핸들러를 기본 멀리플렉서 대신 이용한다면 응답 가능 > [예제 3-6](https://github.com/dongsubkim/go-web-programming/blob/main/Chapter_3_Handling_Requests/3_6_handlers/server.go)
+  - 멀티플렉서가 아닌 핸들러이기 때문에 URL에 상관없이 모두 같은 응답
+- 목적: 하나의 목적을 지닌 URL 요청에 대해 하나의 응답으로 처리되길 원함
+  - URL마다 목적이 다르기 때문에 URL에 따라 특화된 핸들러가 처리하도록 해야함
+### 3.3.2 더 많은 핸들러 추가하기
+- 요청 URL이 모두 하나의 핸들러로 처리되길 원하지 않고 URL마다 다른 핸들러로 처리되길 원함
+  - Handler 필드를 명세하지 않음
+  - DefaultServeMux를 핸들러로 이용
+  - http.Handle 함수는 DefaultServeMux로 사용됨
+- 주의할 점
+  - http 패키지나 ServeMux 메소드와 같은 함수들은 편리한 함수이며 간단하게 DefaultServeMux에 대응하는 함수를 호출
+  - http.Handle을 호출했다면 실제로 DefaultServeMux의 핸들 메소드를 호출한 것
+- [예제 3-7](https://github.com/dongsubkim/go-web-programming/blob/main/Chapter_3_Handling_Requests/3_7_multihandler/server.go)
+### 3.3.3 핸들러 함수
+- 핸들러 함수 : 핸들러의 역할을 하는 함수
+  - `ServeHTTP` 메소드와 같은 특징을 가짐
+  - `ResponseWriter`와 `Request` 포인터를 받음
+- [예제 3-8](https://github.com/dongsubkim/go-web-programming/blob/main/Chapter_3_Handling_Requests/3_8_handlerfunc/server.go)
+  - Go는 함수 타입으로 HandlerFunc이 있음. 이는 함수 f에 적용
+  - 메소드 f를 가지는 핸들러에 규칙이 적용될 수 있도록 함
+  - `http.Handle` 함수가 URL을 가리키는 핸들러를 등록
+  - 이를 간소화 하기 위해 `HandleFunc` 함수는 hello함수를 `Handler`로 변환 > DefaultServeMux에 등록
+  - 핸들러 함수는 핸들러를 등록하는 편린한 함수
+- 주의할 점
+  - `handler`는 함수이며 `HandlerFunc`에 의해 실제 핸들로 변환
+  - 핸들러 함수를 이용함으로써 처리가 명확해지고 일을 보다 잘 처리할 수 있음
+  - 핸들러를 사용해야하는 이유는 결국 디자인 문제
+  - 인터페이스를 통해 원하는 핸들러를 사용하길 원한다면 간단하게 `ServeHTTP` 메소드를 인터페이스에 추가하면 됨
+  - 핸들러에 원하는 URI 할당 가능
+  - 이러한 과정을 통해 웹앱 내부에 대한 모듈화 가능
+### 3.3.4 체이닝 핸들러와 핸들러 함수
+- Go는 함수형 언어는 아니지만 함수형 언어의 특징 포함: 함수형 타입, 익명 함수, 클로저(closures)
+- 함수가 또 다른 함수에 전달될 수 있음
+- 핸들러가 호출될 때를 기록하길 원함 > 코드를 항상 핸들러에 추가 > 유틸리티 함수 리팩토링 > 모든 함수가 호출될 때마다 실행
+  - 요청 처리에 대한 로직을 포함
+- 로깅은 보안이나 에러 해들링과 같이 여러 비슷한 함수처럼 횡단 관심(cross-cutting concern)으로 알려짐
+  - 함수는 공통적으로 사용
+  - 이러한 부분을 추가하는 것을 피하고 싶음(코드 중복, 의존성 때문)
+  - 체이닝을 이용해 횡단 관심사를 분리
+- [예제 3-10](https://github.com/dongsubkim/go-web-programming/blob/main/Chapter_3_Handling_Requests/3_10_chain_handlerfunc/server.go)
+  - `log`함수: `HandlerFunc`를 취하고 `HandlerFunc`를 반환
+  -`hello`는 `HandlerFunc`이며 `hello`함수는 `log` function으로 보내짐
+  - `log`함수는 익명함수를 반환하고 `ResponseWriter`와 `Request`포인터를 취함 > 익명함수는 `HandlerFunc`
+  - 익명함수 내부에서 `HandlerFunc`이름을 출력
+- 여러개의 함수 체이닝 가능 > 스택 핸들러(stack handlers)에 대해 여러 동작을 취하도록 할 수 있음
+  - 파이프라인 처리(pipeline processing)
+- [예제 3-11](https://github.com/dongsubkim/go-web-programming/blob/main/Chapter_3_Handling_Requests/3_11_chain_handler/server.go)
+  - `log`함수는 `HandlerFunc` 함수를 가져와 `HandlerFunc`를 반환하는 대신 `Handler`를 취하고 `Handler`를 반환
+  - 익명함수를 반환하는 대신 `HandlerFunc`를 이용해 적용
+### 3.3.5 ServeMux와 DefaultServeMux
+- `ServeMux`는 HTTP 요청 멀티플렉서 > HTTP 요청을 받아들이고 요청 URL에 따라 요청 URL에 대응하여 적절한 핸들러로 연결
+- `ServeMux`는 URL을 핸들러와 연결하기 위한 구조
+  - 핸들러는 `ServeHTTP`를 가지며 `ServeMux`의 `ServeHTTP` 메소드는 URL을 찾고, 요청에 대응하는 핸들러에 대응하는 ServeHTTP 호출
+- `DefaultServeMux`
+  - `ServeMux`는 인터페이스가 아님 > `DefaultServeMux`는 `ServeMux`를 구현하지 않음
+  - `DefaultServeMux`는 `ServeMux`의 인스턴스
+  - DefaultServeMux는 net/http 라이브러리를 호출하여 공개적으로 앱에서 이용 가능
+  - `ServeMux` 인스턴스는 `Server` 구조에 핸들러가 제공되지 않을 때도 사용
+  - `ServeMux`는 또 다른 체이닝 핸들러를 취할 수 있음 (`ServeMux`는 핸들러이기 때문)
+### 3.3.6 다른 멀티플렉서
+- `ServeMux` 불만 사항: URL 매칭을 처리할 수 있는 패턴 변수를 지원하지 않는다는 점 (URL 일치(matching) 방식을 사용하기 때문)
+- [HttpRouter 라이브러리](https://github.com/julienschmidt/httprouter)로 극복
+- [예제 3-12](https://github.com/dongsubkim/go-web-programming/blob/main/Chapter_3_Handling_Requests/3_12_httprouter/server.go)
+  - `HandlerFunc`를 이용하는 대신, handler 함수를 등록하기 위해 메소드 이름을 이용
+  - `mux.GET("/hello/:name", hello): GET 메소드에 대한 URL 등록하고 hello 함수에 적용
+  - URL은 매개변수를 갖고 있음. 핸들러에 의해 검색되어 값으로 교체
+  - `Param`는 명명 매개변수 포함, `ByName` 메소드를 이용해 탐색 가능
+## 3.4 HTTP/2 사용
+- HTTPS 사용시 HTTP/2 자동적으로 지원
+- `cURL` 커맨드로 HTTP/2 프로토콜 이용 요청
+- `--http2` 플래그 사용
+- `curl -I --http2 --insecure https://localhost:8080`
+  - HTTPS 대한 수행 필요: 인증서와 개인 키가 생성되었기 때문에 기본적으로 cURL은 인증서를 확인하려 함
+  - cURL이 인증서를 받아들이기 위해서는 불안정 플래그(insecure flag)를 설정
+## 3.5 요약
+- Go는 웹 앱을 구축하기 위한 net/http와 html/template과 같은 기본 표준 라이브러러기 보유
+- 좋은 웹 프레임워크는 개발을 용이하게 하며 시간을 절약. 그러나 프레임워크를 이용하기 전에 웹 프로그래밍 기초를 학습하는 것이 중요
+- Go의 net/http 패키지는 HTTP를 허용하며, SSL 상위 레이블에 대해 보다 안전한 계층을 추가한 상태에서 HTTPS를 생성
+- Go 핸들러의 구조는 `ServeHTTP`로 명명된 메소드의 모든 구조이며, `HTTPResponseWriter` 인터페이스, `Request` 구조에 대한 포인터를 매개변수로 취함
+- 핸들러 함수는 함수이고, 핸들러처럼 동작함. 핸들러 함수는 `ServeHTTP`와 같은 특징을 지니고 요청 처리에 사용됨
+- 핸들러와 핸들러 함수는 묶일 수 있으며, 관심사 분리를 통해 요청에 대한 처리를 모듈러 방식으로 처리할 수 있도록 함
+- 멀티플렉서는 핸들러임. `ServeMux`는 HTTP 요청 멀티플렉서. HTTP 요청을 받아 들이고 적절한 핸들러로 재지시하고 이때 요청 URL을 따름
+  - `DefaultServeMux`는 공적으로 이용 가능한 `ServeMux`의 인스턴스, 기본 멀티플렉서로 사용됨
+- net/http는 HTTP/2를 기본적으로 지원
