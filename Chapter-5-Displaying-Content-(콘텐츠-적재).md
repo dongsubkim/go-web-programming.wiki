@@ -163,7 +163,7 @@ includes ...
 - 커스텀 함수를 정의하려면
   1. `FuncMap`을 생성해 함수의 이름을 키로, 실제 함수를 값으로 설정
   2. `FuncMap`을 템플릿에 추가
-- [예제 5-14]()
+- [예제 5-14](https://github.com/dongsubkim/go-web-programming/tree/main/Chapter_5_Displaying_Content/5_14_custom_function)
   - 핸들러에서 `FuncMap` 구조 생성 : `fdate`가 `formatDate` 함수로 연결될 수 있도록 함
   - 탬플릿 생성 > `Funcs` 함수를 체인 형태로 만듬 > `funcMap`에 전달
   - `funcMap`을 이용해 Template에 함수를 연결
@@ -177,3 +177,73 @@ includes ...
   - 여러 커스텀 함수를 정의 > 하나의 함수 출력을 다른 하나의 함수 입력으로 전달 가능
   - 가독성이 증가하고 코드를 단순하게 만듬
 ## 5.6 상황 인지
+- Go 템플릿 엔진: 콘텐츠가 표시될 때, 상황에 따라 변할 수 있음
+- 콘텐츠 표시가 상황 인지(context-aware)가 됨
+- 콘텐츠 표시될 때는 적절히 이스케이프(escape)처리를 함
+  - contents가 HTML이면 HTML을 escape 처리
+  - contents가 Javascript이면 javascript가 escape 처리 됨
+- Go template engine은 contents가 URL인지 CSS style인지 인지 가능
+- [예제 5-17](https://github.com/dongsubkim/go-web-programming/tree/main/Chapter_5_Displaying_Content/5_17_context_aware)
+  - `<i>"What's up?"</i>` 문자열이 자동으로 escape처리
+- XSS(crose-site scripting) 공격 방어 가능
+### 5.6.1 XSS 공격 막기
+- XSS 공격: 흔한 공격 유형, 한 번 일어나면 지속적으로 XSS 취약점에 노출
+  - 공격자가 서버에 악의적 목적의 데이터를 심어놓고 사용자가 접속하는 순간 시작
+  - 악의적 목적의 자바스크립트 코드를 심어놓음(`<script>` 태그 포함)
+  - 악의적 코드는 사용자의 권한을 통해 사용자의 의도와 상관없이 악의적 코드가 실행
+- 보통 막는 방법으로 시스템으로 데이터가 저장되거나 표시되기 전에 escape 처리
+- [예제 5-19](https://github.com/dongsubkim/go-web-programming/tree/main/Chapter_5_Displaying_Content/5_19_xss)
+- Go template engine은 입력 내용 중 악성 코드를 제거하지 않은 실수를 했어도 template engine이 보완해줌
+- context-aware는 HTML에만 적용되는 것이 아니라 XSS 공격을 대비해 javascript, css, urls에 대해 적용
+### 5.6.2 HTML에 대한 언이스케이프 처리
+- HTML이나 javascript 코드가 실행 간으한 상태로 표시되길 원할 경우
+- HTML에 대한 언이스케이프(unescape) 처리 지원
+- template.HTML 타입으로 변환
+- HTTP 응답 헤더에 X-XSS-Protection 이용 가능
+## 5.7 중첩 템플릿
+- 레이아웃(layouts): 웹 페이지 디자인에서 고정된 패턴으로 다중 페이지를 위해 재사용할 수 있는 디자인
+- 웹 앱에서 사용하는 페이지는 일관성 있는 UI를 제공할 필요가 있음
+  - 헤더, 푸터, 좌측 네비게이션, 다국어 내비게이션 메뉴 등
+- 중첩 템플릿을 이용해 레이아웃을 쉽게 만들어 낼 수 있음
+- 액션을 포함한 문법 : `{{ template "name" . }}
+  - `name`은 템플릿 이름이며 문자열 상수
+  - 파일 이름을 템플릿 이름으로 사용하려 한다면, 하나 혹은 두 개의 공통 레이아웃을 이용하는 것은 불가능
+  - 모든 페이지는 저마다 하나 또는 그 이상의 템플릿 파일을 가질 수 있기 때문
+- [예제 5-23](https://github.com/dongsubkim/go-web-programming/tree/main/Chapter_5_Displaying_Content/5_23_nested1)
+  - `{{ define "layout" }}`으로 시작해서 `{{ end }}`로 끝남
+  - 두 액션 태그는 레이아웃 템플릿 부분을 고려
+  - 또 다른 액션 태그를 {{ end }} 뒤에 정의한다면, 다른 템플릿 파일을 정의 가능
+  - 여러 템플릿 파일을 같은 파일 내에서 정의 가능
+- [예제 5-26](https://github.com/dongsubkim/go-web-programming/tree/main/Chapter_5_Displaying_Content/5_26_nested2)
+  - 다중 템플릿 파일에서 동일 템플릿 파일 정의 가능
+  - 콘텐츠 템플릿 파일을 다른 두 위치에 정의
+  - 템플릿 파일을 해석 콘텐츠로서 교체해 사용 가능
+  - 레이아웃에 중첩된 형태로 템플릿 파일 표시 가능
+## 5.8 기본 템플릿 정의를 위한 블록 액션 사용
+- 블록(block) 액션: 템플릿을 사용함과 동시에 정의 가능
+> ```
+> {{ block arg }}
+> 점이 인자로 설정됩니다.
+> {{ end }}
+> ```
+- [예제 5-29](https://github.com/dongsubkim/go-web-programming/tree/main/Chapter_5_Displaying_Content/5_29_block)
+- 블록 액션은 효과적으로 콘텐츠라고 명명된 템플릿을 정의할 수 있으며 또한 레이아웃에 해당 콘텐츠 템플릿을 둘 수 있음
+- 전체 템플릿이 실행될 때 콘텐츠 템플릿을 사용할 수 없는 경우 블록에 의해 정의된 콘텐츠 템플릿이 대신 사용됨
+## 5.9 요약
+- 웹 앱에서 템플릿 엔진은 템플릿과 데이터를 결합해 HTML을 생성해 클라이언트에 다시 보낼 수 있음
+- Go의 표준 템플릿 엔진은 html/template 패키지
+- Go의 템플릿 엔진은 템플릿을 분석함으로써 작동하며 그리나서 실행
+  - `ResponseWriter`에 분석 결과나 데이터 전달
+  - 템플릿 엔진이 해석된 템플릿과 데이터를 합치고 나서 `ResponseWriter`에 전달
+- 액션은 템플릿과 함께 데이터를 합쳐야 할지 대한 방법
+  - Go는 확장 가능하고 강력한 액션 셋을 포함
+- 액션 외에도 템플릿은 인자나 변수 그리고 파이프라인 포함
+  - 인자: 템플릿에서 데이터 값을 표현
+  - 변수: 템플릿에서 액션과 함께 사용
+  - 파이프라인: 인자와 함수를 체이닝할 수 있게 허용
+- Go는 기본적으로 템플릿 함수 집합에 대한 제한 존재
+  - 커스터마이즈된 함수는 함수 map에 의해 생성될 수 있고 템플릿에 붙여서 사용
+- Go의 템플릿 엔진은 콘텐츠를 변경할 수 있으며 데이터 위치에 따라 표시
+  - 상황 인지로 XSS 공격에 대한 방어로 유용한 기능
+- 웹 레이아웃은 보통 웹 앱 디자인 시 사용되며, 일관성 있는 디자인을 제공
+  - Go에서 이러한 구현을 하기 위해 중첩 템플릿 사용
