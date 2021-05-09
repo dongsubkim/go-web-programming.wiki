@@ -1,0 +1,240 @@
+# Chapter 8 Testing Web Applications (어플리케이션 테스팅)
+- includes...
+  - Go test library
+  - Unit test
+  - HTTP test
+  - Dependency Injection
+  - Third-party test library usage
+- 테스트는 프로그래밍 활동에서 중요한 활동 중 하나
+- Go는 기본적인 테스트 기능 제공
+## 8.1 Go와 테스팅
+- Go: 표준 라이브러리에서 몇 가지 테스트 중심 라이브러리 제공
+  - testing 패키지, net/http/httptest 패키지
+- testing 패키지는 Go에서 사용되는 `go test` command와 함께 사용
+- 사용하는 테스팅 소스코드 파일은 `_test.go`로 끝남
+- 테스팅할 소스코드 파일 이름은 대체로 소스코드 파일과 대응 (엄격하게 이름을 정의할 필요는 x)
+- 테스팅 소스코드 파일은 테스팅할 코드 파일과 동일한 패키지에 존재해야 함
+- 테스트 파일에서 함수 형식
+  - `func TestXxx( *testing.T) { ... }`
+  - Xxx 는 첫 문자가 대문자로 된 문자열
+- 콘솔에서 go test 명령을 입력해 함수를 실행
+- 함수는 Error, Fail 및 기타 방법을 사용해 테스트에 실패한 것으로 간주, 실패가 없다면 통과
+## 8.2 Go에서 단위 테스팅
+- 단위 테스팅(Unit testing): 단위(프로그램의 모듈 부분)에 대한 자동화된 테스트
+  - 단위: 함수나 메소드에 해당하는 단위(unit)
+  - 프로그램에서 테스트를 독립적으로 테스트할 수 있으려면 단위이어야 함
+  - 테스트 단위는 데이터를 가져와 결과를 반환, 기대값을 충족하는지 확인
+- 단위 테스트는 수트(suites)에서 수행
+  - 수트: 단위 테스트 케이스의 그룹 단위
+  - 특정 행동을 검증 가능
+- Go에서는 유닛 테스트 케이스를 _test.go 파일에 작성하며 기능별로 그룹화 함
+- [예제 8-1 unit testing](https://github.com/dongsubkim/go-web-programming/tree/main/Chapter_8_Testing_Web_Applications/8_1_unit_testing)
+- 중요한 점은 구현 코드를 작성하는 데 집중하는 것보다 테스트할 수 있는 코드를 작성하는 것
+  - 프로그램 작성 전에 어떻게 테스트를 디자인할지를 생각해 보아야 함
+- [예제 8-3 main_test.go](https://github.com/dongsubkim/go-web-programming/blob/main/Chapter_8_Testing_Web_Applications/8_1_unit_testing/main_test.go)
+  - 테스트 파일은 프로그램 파일과 동일한 패키지에 위치
+  - `TestDecode`함수는 매개 변수 t를 취하고 t는 `testing.T` 구조체에 대한 포인터
+  - 테스트 케이스로 디코드 기능에 대한 단위 테스트 수행
+  - `testing.T` 구조체는 두 개의 메인 구조체 중 하나, 메인 구조체는 실패나 오류를 호출하는데 사용됨
+- `testing.T` 구조체의 유용한 함수들
+  - `Log` - `fmt.Println`과 유사, 오류 로그에 대한 텍스트 기록
+  - `Logf` - `fmt.Printf`와 유사, 주어진 인수에 따라 인수에 대한 형식을 지정하고 텍스트를 오류 로그에 기록
+  - `Fail` - 테스트 기능을 실패로 표시하지만, 나머지 코드도 계속 실행
+  - `FailNow`- 테스트 기능을 실패로 표시하고 실행 중지
+  - `Error` - `Log` > `Fail` 호출
+  - `Errorf` - `Logf` > `Fail` 호출
+  - `Fatal` - `Log` > `FailNow` 호출
+  - `Fatalf` - `Logf` > `FailNow` 호출
+- 만약 결과가 기댓값과 다르면 `Fail, FailNow, Error, Errorf, Fatal, Fatalf` 함수 중 하나를 적절하게 호출
+- `go test` 명령어로 테스트 실행
+  - 보다 많은 정보를 확인하기 위해서는 `-v` 플래그 사용
+  - 테스트 케이스의 적용 범위(coverage)를 알고 싶다면 `-cover` 플래그 사용
+### 8.2.1 테스트 케이스 건너뛰기
+- 테스트 주도 개발(TDD)을 하려 한다면, 테스트 케이스가 실패할 때까지 함수를 작성
+- 이러한 과정을 진행하기 어렵다면, Go는 `testing.T`의 `Skip`함수를 제공하여 테스트 케이스 스킵 가능
+- `Skip`함수는 테스트 케이스가 실행되는 경우에도 유용
+  - 만약 매우 오래 걸리는 테스트를 실행할 때 건너뛰기 필요
+- 테스트를 건너뛰려면 `-short` 플래그를 `go test` 명령어에 전달
+  - 이 플래그를 이용하면 특정 테스트를 선택적으로 할 수 있으며, 전체 테스트 케이스 또는 테스트 부분을 건너뜀
+  - 장기 실행(longrunning) 수행을 피하려는 경우 [`testing.Short()` 사용](https://github.com/dongsubkim/go-web-programming/blob/6bc1b4225f11952fee17ab33d546c968a9609bd3/Chapter_8_Testing_Web_Applications/8_1_unit_testing/main_test.go#L39)
+### 8.2.2 병렬로 테스트 실행하기
+- 테스트 속도를 높이기 위해 단위 테스트를 병렬로 실행 가능
+- [예제 8-4 parallel_testing.go](https://github.com/dongsubkim/go-web-programming/blob/main/Chapter_8_Testing_Web_Applications/8_1_unit_testing/parallel_test.go)
+- 테스트를 병렬로 실행하려면 테스트 케이스의 첫 번째 명령문으로 `testing.T`에서 `Parallel`함수를 호출
+- 콘솔에서 `go test -v -short -parallel 3` 같이 `-parallel` 플래그 사용
+  - 최대 몇 개의 테스트를 병렬로 수행 할지 설정 
+### 8.2.3 벤치마킹
+- Go 테스팅 패키지는 벤치마킹 제공
+- 작업 단위의 성능을 판별하기 위해 벤치마크를 제공
+- 다음과 같이 함수 작성
+  - `func BenchmarkXxx(*testing.B) { ... }`
+- [예제 8-5 bench_test.go](https://github.com/dongsubkim/go-web-programming/blob/main/Chapter_8_Testing_Web_Applications/8_1_unit_testing/bench_test.go)
+- 벤치마킹하려는 코드를 `b.N`번 실행하여 응답 시간을 신뢰할 수 있게 벤치마크
+- `go test` 커맨드를 실해할 때 `-bench .` 플래그 사용
+  - 점(.)은 모든 벤치마크 파일을 실행
+- 벤치마크의 실행 횟수 설정: `go test -bench=. -benchtime=100x`
+- 벤치마크의 실행 시간 절정: `go test -bench=. -benchtime=10s`
+## 8.3 Go를 이용한 HTTP 테스팅
+- 웹 앱의 단위 테스팅 `net/http/httptest` 패키지 사용
+- `httptest` 파키지는 웹 서버를 시뮬레이션 기능 제공
+- 사용자가 `net/http` 패키지의 사용자 함수를 사용해 HTTP 요청과 반환된 HTTP 응답을 가져와 확인 가능
+- [예제 8-8 httptest 1](https://github.com/dongsubkim/go-web-programming/tree/main/Chapter_8_Testing_Web_Applications/8_8_httptest_1)
+- HTTP 테스팅을 수행하는 순차적인 순서(httptest 패키지 사용)
+  1. 멀티플렉서 생성
+  2. 테스트된 햄들러를 멀티플렉서에 부착
+  3. recorder 생성
+  4. request 생성
+  5. 테스트된 핸들러를 요청에 보내고 recorder에 기록
+  6. 결과를 위한 recorder 검사
+- 모든 테스트는 독립적으로 실행되며 테스트를 위해 자체 웹 서버를 시작
+  - 필요하다면 멀티플렉서 생성, 멀티플렉서에 `handleRequest` 핸들러 함수를 붙임
+- 반환된 HTTP 응답을 캡쳐하려면 `httptest.NewRecorder` 함수를 사용해 `ResponseRecorder` 구조체 생성
+  - 검사할 때 응답을 저장하는 용도로 사용
+- `http.NewRequest` 함수를 호출해 HTTP 요청을 생성
+  - URL과 HTTP 본문 메시지 전송
+- 응답 레코더와 요청을 받으면 `ServerHTTP`를 사용해 멀티플렉서로 전송
+  - 브라우저로 전송되기 전에 멀티플렉서는 응답 결과를 응답 레코더로 전달해 응답을 검사
+- `TestHandleGet`과 `TestHandlePut` 코드에 큰 차이 없음
+  - 코드 반복
+- [예제 8-11 httptest 2](https://github.com/dongsubkim/go-web-programming/blob/main/Chapter_8_Testing_Web_Applications/8_11_httptest_2/server_test.go)
+- 공통 테스트 코드는 셋업 함수에 정의하고 테스트 케이스 실행을 준비
+  - `TestMain`함수로 `setUp`과 `tearDown` 이용해 설정과 해제 
+  - `setUp`과 `tearDown`은 모든 테스트 케이스에 대해 한 번만 실행
+  - 개별 테스트 케이스 함수는 중간에 `m.Run()`으로 호출
+  - Run함수는 `Os.Exit`함수에 전달할 수 있는 종료 코드 반환
+- `setUp`함수는 각 테스트 케이스 함수에서 사용하는 전역 변수 설정
+  - 각 테스트 케이스가 간결해지고 테스트 케이스 설정이 변경되면 단일 위치만 고려해도 됨
+- 테스트 후에도 별도 해제와 같은 처리를 하지 않아도 되므로 테스트 케이스가 실행을 마친 후 종료
+## 8.4 테스트 더블과 의존성 주입
+- **테스트 더블(test doubles)**: 단위 테스트 케이스를 보다 독립적으로 반드는 방법
+  - 대역자라는 의미로 목 객채(mock object)와 같은 가짜 객체를 가리킴
+  - 객체, 구조 또는 함수 시뮬레이션할 때 사용
+  - 실제 객체의 구조 또는 함수를 사용하는 것이 불편할 때 사용
+  - 자동화 단위 테스트의 컨텍스트 내에서 자주 사용되며 테스트 코드의 독립성 향상
+- 자동화된 테스트 중에 실제 함수나 구조체를 사용하는 대새니 테스트 더블을 생성
+  - 이러한 접근은 프로그램을 코딩하기 전에 디자인에 대한 접근이 요구됨
+  - 테스트 더블을 사용하는 것과 관련한 생각을 하지 않는다면 테스트를 전혀 수행할 수 없을지도 모름
+  - 이전의 웹 서비스 디자인은 테스트 더블을 테스트를 위해 허용하지 않음
+    - 데이터베이스에 대한 종속성이 코드에 내재화되어 있기 때문
+- **의존성 주입(dependency injection)**: 테스트 더블을 디자인할 수 있는 방법 중 하나
+  - 소프트웨어 디자인 패턴으로서 두 계층 간의 종속성을 분리
+  - **의존성**: 호출된 객체, 구조 또는 함수에 종속성을 전달하여 수행
+    - 개체, 구조 또는 함수 대신 수행하는 데 사용
+  - Go에서의 의존성은 종종 인터페이스 유형 타입
+### 8.4.1 Go로 의존성 주입하기
+- 기존 웹 서비스에서 `handleRequest`
+  - GET 요청을 `handleGet` 함수로 멀티플렉싱
+  - `handleGet` 함수는 URL에서 id 추출, `data.go`의 `retrieve` 함수를 사용해 `Post` 구조체 취득
+  - 전역 `sql.DB` 구조체를 사용해 `PostgreSQL` 디비에 연결
+  - `posts` 테이블의 데이터 질의
+- `handleRequest`와 `handleGet`은 retrieve에 의존성이 있고, `sql.DB`에도 의존성이 있음
+  - `sql.DB`에 대한 의존성이 문제의 근원 > 제거 필요
+- [예제 8-12 dependency injection](https://github.com/dongsubkim/go-web-programming/tree/main/Chapter_8_Testing_Web_Applications/8_12_dependency_injection)
+- `sql.DB`에 대한 종속성 제거 방법
+  - main 프로그램에서 처리가 시작되려는 때에 주입
+  - 전체 요점은 `sql.DB`의 사용을 거부하는 것이 아니라 직접적인 종속성을 피하는 것
+  - 테스트 더블을 테스팅 중 사용
+  - `sql.DB`에 대한 인스턴스 또는 포인터를 `handleRequest`의 매개 변수로 전달할 수 없음
+  - 대신 `handleRequest`에 인터페이스를 전달
+- `Text` 인터페이스를 정의한 후 Post 구조체가 Text 인터페이스를 구현하도록 함
+- Post 구조체에 하나의 필드 생성 > `sql.DB`를 가르킴
+- `handleRequest` 함수 서명 변경: Text 인터페이스를 취하도록
+  - `handleRequest`는 더 이상 `ServeHTTP` 메소드 서명을 따르지 않음
+  - 더 이상 핸들러 함수도 아님
+  - `http.HandlerFunc`를 반환
+- 간접적으로 `handleRequest`에 `sql.DB`에 대한 포인터를 전달
+  - 의존성이 `handleRequest`에 주입될 수 있는 방법
+- [새로운 fetch 메소드](https://github.com/dongsubkim/go-web-programming/blob/6bc1b4225f11952fee17ab33d546c968a9609bd3/Chapter_8_Testing_Web_Applications/8_12_dependency_injection/data.go#L24)
+  - 전역 sql.DB 구조체를 사용하는 대신에 메소드에 전달된 구조체를 사용
+  - 전과 동일하게 작동됨
+  - 내부 코드에서 의존성(전역 sql.DB 구조체)를 제거했음
+  - 단위 테스트 케이스를 독립적으로 만들수 있게 됨
+- [FakePost라는 테스트 더블](https://github.com/dongsubkim/go-web-programming/blob/main/Chapter_8_Testing_Web_Applications/8_12_dependency_injection/doubles.go)을 만들고 Text 인터페이스를 구현
+  - fetch 메소드의 경우 id는 테스트 목적으로 전달된 값으로 설정
+  - 다른 메소드는 사용되지 않지만 그래도 구현해야 Text 인터페이스로 간주 됨
+- [테스트](https://github.com/dongsubkim/go-web-programming/blob/6bc1b4225f11952fee17ab33d546c968a9609bd3/Chapter_8_Testing_Web_Applications/8_12_dependency_injection/server_test.go#L13)시 Post 구조체를 전달하는 대신에 FakePost 구조체를 전달
+  - 데이터베이스를 작동 중지하고 테스트를 돌려도 정상 작동
+- 웹 서비스의 일부를 테스트하여 독립적으로 작동하는지 확인하게 되면 무엇이 잘못되었는지 이해할 수 있음
+  - 코드가 지속적으로 발전하는데 중요
+  - 테스트를 이용하면 이전에 잘 작동했던 코드를 훼손하지 않도록 하며 코드 변경 가능
+## 8.5 서드 파티 Go 테스팅 라이브러리
+- gocheck: 단순하며 보다 향상도니 통합 테스팅 패키지
+- Ginkgo: 행동 주도 개발을 가능하게 하지만 복잡하며 러닝커브(learning curve) 존재
+### 8.5.1 gocheck 테스팅 패키지 소개
+- gocheck 패지키는 check 패키지 제공
+  - 최상위에 빌드된 테스트 프레임워크
+  - Go 테스팅 패키지가 부족한 특징을 채워줌
+    - 수트 기반(sutie-based)으로 테스트를 그룹핑
+    - 테스트 스위트 또는 테스트 케이스 당 테스트 픽스쳐(text fixtures)
+    - 인터페이스에 대한 확장성 검사
+    - 보다 유용한 오류 보고
+    - 테스트 패키지와의 긴말한 통함
+- [예제 8-20 gocheck 1](https://github.com/dongsubkim/go-web-programming/tree/main/Chapter_8_Testing_Web_Applications/8_20_gocheck_1)
+- 패키지 임포트시 점(.)을 이용해 패키지를 모두 가져오면 한정자 없이 패키지에서 내보낸 모든 식별자에 접근 가능
+- 구조체는 테스트 수트(test suite)을 생성
+  - 비어 있거나 필드가 있는 구조체
+- 수트 함수를 호출하고 테스트 수트의 인스턴스 전달 (방금 생성한 테스트 수트를 등록하려는 것)
+- 테스트 수트 내에서 형식을 따르는 모든 메소드 TestXxx는 테스트 케이스로 간주되어 실행 됨
+- 마지막으로 테스트 패키지와 통합
+  - TestingT함수 호출하고 testing.T의 포인터 전달
+  - Suite함수를 이용해 등록된 모든 테스트 수트 실행 > 결과를 테스트 패키지로 반환
+- 테스트 케이스에 대한 메소드 TestHandleGet 은 테스트 수트에 대한 메소드
+  - C에 대한 포인터를 취함
+  - 여러 메소드: Check, Assert 등으로 값의 결과를 검증
+- `go test -check.vv`로 실행
+- check 패키지로 **테스트 픽스쳐(test fixtures)** 생성 가능
+  - 테스트 수행 전 고정 된 상태
+  - 테스트가 실행되기 전 테스트 픽스처를 설정한 다음 예상 상태 확인
+  - 모든 테스트 케이스에 대한 설정(setup)과 해제(teardown) 기능 제공
+- SetupSuite 함수는 수트가 실행될 때 한 번만 실행
+- TearDownSuite 함수는 모든 테스트가 종료된 후 Suite이 종료 되기 직전에 실행
+- SetuptTest는 각 테스트가 실행되지 전에 한 번 실행
+- TearDownTest는 각 테스트가 끝난 후에 실행
+- 테스트간의 공통 코드를 픽스처로 간주
+- [예제 8-21 gocheck 2](https://github.com/dongsubkim/go-web-programming/blob/main/Chapter_8_Testing_Web_Applications/8_21_gocheck_2/server_test.go)
+- 텍스트 픽스처를 설정하려면 데이터를 어딘가에 저장하고 유지할 수 있어야 함
+- 텍스트 픽스처를 사용할 때 데이터를 지속시킬 필드를 테스트 수트 구조체(test suite struct)에 추가
+- 수트에 있는 모든 테스트 케이스는 구조체의 메소드로 필드에 쉽게 접근 가능
+- 모든 테스트 케이스에 대한 픽스처를 만들려면 SetUpTest 사용
+### 8.5.2 Ginkgo 테스팅 패키지 소개
+- Ginkgo: **행동 주도 개발(behavior-driven development, BDD)** 스타일의 테스팅 프레임 워크
+  - BDD: **테스트 주도 개발(Test-driven Development**의 확장
+  - BDD는 비지니스 요구 사항에 따라 **사용자 스토리(User stories)**를 반영해 행동 관점으로 테스트 케이스 작성
+- 사용자 스토리가 정의되면 테스트 케이스로 변환
+  - BDD에서 테스트 케이스는 TDD처럼 코드 작성 전에 작성
+  - 목적은 동작하는 프로그램을 개발하는 것
+- 현실 환경에서 BDD 사용자 스토리는 상위 레벨에서 먼저 작성
+  - 다녜를 여러 번 거쳐 구체적인 사용자 스토리로 분류
+  - 상위 수준의 사용자 스토리는 계층적으로 테스트 수트로 맵핑
+- Ginkgo는 기능이 풍부한 BDD 스타일의 프레임
+  - Go에서 BDD를 유도하는 데 사용됨
+  - 매쳐(matcher, 두 개의 다른 구문을 허용하는 코드로, 비교 대상인 구조체, 맵, 문자열 등 표시) 필요
+- [예제 8-22 convert ginkgo](https://github.com/dongsubkim/go-web-programming/blob/main/Chapter_8_Testing_Web_Applications/8_22_convert_ginkgo)
+- Ginkgo가 기존 테스트 케이스를 Ginkgo 테스트 케이스로 전환할 수 있음
+  - `ginkgo convert .` 명령어 사용
+  - [xxx_suite_test.go 파일](https://github.com/dongsubkim/go-web-programming/blob/main/Chapter_8_Testing_Web_Applications/8_22_convert_ginkgo/8_22_convert_ginko_suite_test.go) 추가
+  - xxx는 디렉토리 이름
+  - server_test.go도 변경
+- `ginkgo -v`로 실행
+- 테스트 케이스가 전혀 없는 상태에서 시작 시
+  - 테스트 패키지에 대한 테스트 케이스를 만든 다음 변환
+  - Ginkgo 테스트 수트 파일을 표함해 이전 테스트 파일 없는 상태에서 다음 두 명령어 실행
+  - `ginkgo bootstrap` : Ginkgo 테스트 수트 파일 생성
+  - `ginkgo generate`  : 뼈대 생성
+- Ginkgo가 테스트를 분리하기 때문에 더 이상 메인 페이지를 사용하지 않음
+- 많은 라이브러리를 최상위로 가져옴(선택적)
+- 테스트가 필요한 주요 패키지는 모든 기능을 내보내야함
+  - handleRequest > HandleRequest 
+  - 첫 번째 문자를 대문자로 해 노출(exported)시킴
+- Ginkgo는 `var _ = ` 트릭을 이용해 Describe 함수를 호출
+  - init 함수를 필요로 하지 않고 내부에서 Describe함수를 호출하는 것을 피하는 트릭
+- Gomega 매쳐의 assertion 사용
+## 8.6 요약
+- Go는 Go 테스트를 사용해 내장 테스트 도구를 제공
+  - 단위 테스팅을 위한 테스팅 패키지 제공
+- 테스팅 패키지는 기본 테스팅과 벤치마킹 기능 제공
+- Go의 어플리케이션에 대한 단위 테스팅은 testing, httptest 패키지에 의해 처리
+- 테스트 더블을 사용해 테스트 케이스를 보다 독립적으로 만들 수 있음
+- 테스트 어블을 디자인할 수 있는 방법 중 하나는 의존성 주입(디자인 패턴)을 사용하는 것
+- Gocheck 패키지를 포함해 Go의 서드 파티 라이브라리로 테스팅 기능 확장
+- Ginkgo는 행동 주도 스타일 테스팅 구현
