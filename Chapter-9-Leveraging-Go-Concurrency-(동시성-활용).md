@@ -67,20 +67,116 @@
   - `ch := make(chan int, 10)`
 - 버퍼링 되지 않은 채널은 동기 방식으로 동작
   - 한 번에 한 가지만 넣을 수 있는 상자
+  - 고루틴이 상자에 무언가를 넣으면 다른 고루틴이 꺼내지 않는 한 아무것도 넣을 수 없음
+  - 상자에 무언가 이미 들어가 있다면 상자가 빌 때까지 잠자기 상태로 대기
+  - 고루틴이 상자의 내용물을 꺼내려 하고 빈 상자가 되면, 상자에 무엇인가 들어올 때까지 잠자기 상태로 대기
+- 채널에 물건을 넣는 방법: `ch <- 1`
+- 채널에서 값을 추출하는 방법: `i := <-ch`
+- 채널은 방향성 존재
+  - 기본적으로 **양방향(bidirectional)** 값을 전송하거나, 받을 수 있음
+  - **발신 전용(send-only)** : `ch := make(chan <- string)`
+  - **수신 전용(receive-only)** : `ch := make(<-chan string)`
+  - 채널은 양방향으로 할당될 수 있지만, 방향성을 가지고 반환 가능
 ### 9.3.1 채널과의 동기화
-
+- 채널은 두 개의 고루틴을 동기화할 때 유용
+- 하나의 고루틴이 다른 고루틴에 종속되어 있는 경우 유용
+- [예제 9-7 channel wait](https://github.com/dongsubkim/go-web-programming/blob/main/Chapter_9_Leveraging_Go_Concurrency/9_7_channel_wait/channel.go)
+- 채널에 값이 전달되서 추출 할 수 있을 때까지 프로그램 차단
+- 채널에 값이 전달돼 추출 가능해지면 차단 해제후 프로그램 계속 진행
+- 고루틴은 서로 의사소통을 하지 않음, 채널을 통해 이들을 동기화
 ### 9.3.2 채널을 통한 메시지 전달
-
+- 고루틴간 메시지 전달
+- [예제 9-8 channel message](https://github.com/dongsubkim/go-web-programming/blob/main/Chapter_9_Leveraging_Go_Concurrency/9_8_channel_message/channel.go)
+- 번호가 thrower에 의해 "thrown"이 되었다면, 다음 번호를 진행하기 전에 동일한 번호는 catcher에 의해 "caught"되어야 함
 ### 9.3.3 버퍼된 채널
-
+- 버퍼링된 채널은 비동기이며 선입 선출(FIFO) 메시지 큐의 자료 구조 형태
+- 버퍼링된 채널은 여러 개의 유사한 것들을 포함할 수 있는 큰 상자
+- 고루틴은 더 넣을 공간이 없을 때까지 차단되지 않고 계속해서 상자에 내용을 추가 가능
+- [예제 9-8 channel message](https://github.com/dongsubkim/go-web-programming/blob/main/Chapter_9_Leveraging_Go_Concurrency/9_8_channel_message/channel.go)
+- 캐쳐가 세 개의 숫자를 순서대로 받으면 버퍼가 차단되기 전에 세 개의 숫자로 채워짐
+- 버퍼링된 처리량(throughput)을 제한할 때 유용
+- 처리할 작업이 제한되어 있고 프로세스로 들어오는 요청 수를 줄이려면 버퍼된 처리를 이용해 채널의 크기만큼 처리되도록 할 수 있음
 ### 9.3.4 채널 선택
-
+- Go의 특별한 키워드 `select`: 많은 채널 중에서 수신하거나 보낼 채널을 선택 가능, switch문과 비슷
+- [예제 9-9 channel select](https://github.com/dongsubkim/go-web-programming/blob/main/Chapter_9_Leveraging_Go_Concurrency/9_9_channel_select/channel.go)
+- default가 없을 경우 deadlock 발생
+  - 두 채널 모두 하나만 반환 후 슬립상태가 되기 때문
+  - select에서 어느 채널도 이용할 수 없을 때 default 블록 사용
+- 대부분의 경우 select를 무한 for loop과 사용
+  - 루프를 빠져나오는 방법
+  - 채널은 가까운 내장 함수를 사용해 채널 종료 가능
+  - 채널을 닫으면 채널에 더 이상 값이 전송되지 않음 (수신 전용 채널은 닫을 수 없음) : `close(c)`
+  - 이미 닫힌 채널로 값을 보내거나 닫으면 프로그램이 먹통
+  - 단힌 채널은 차단되지 않으며 채널 타입으로 항상 0 값을 반환
+  - ok idiom 을 이용해 채널이 닫힌 상태인지 확인
 ## 9.4 웹 어플리케이션의 동시성
-
+- 사진 모자이크(photo mosaic) 생성 웹 어플리케이션에 동시성 활용 방법
 ### 9.4.1 사진 모자이크를 생성
-
+- 사진 모자이크 알고리즘
+  - 사진이 들어있는 디렉토리를 스캔 > 파일 이름이 키 > 사진의 평균 색상 값을 사용하여 타일 데이터베이스 생성
+    - 평균 색은 RGB 픽셀 평균 값(3개의 튜플)
+  - 대상 그림을 올바른 타일 사이즈의 작은 그림으로 자름
+  - 대상 그림의 모든 타일 크기의 조각에 대해 평균 색을 해당 조각의 왼쪽 위 픽셀의 색으로 가정
+  - 타일 디비에서 평균 색과 가장 일치하는 타일의 데이터를 찾은 후 해당 타일에 상응하는 사진 모자이크의 위치 선정
+    - 두 평균 색상 값의 유클리드 거리(Euclidean distance) 사용
+  - 사진 모자이크에 해당하는 각 타일이 고유하도록 타일 디비에서 타일을 제거
+- [예제 9-11 mosaic original](https://github.com/dongsubkim/go-web-programming/tree/main/Chapter_9_Leveraging_Go_Concurrency/9_11_mosaic_original)
 ### 9.4.2 사진 모자이크 웹 어플리케이션
-
+- [예제 9-16 mosaic original](https://github.com/dongsubkim/go-web-programming/tree/main/Chapter_9_Leveraging_Go_Concurrency/9_11_mosaic_original)
+- 모자이크 함수
+  - 업로드된 파일과 타일 크키를 폼에서 획득
+  - 업로드된 대상 이미지를 디코딩, 새로운 모자이크 이미지 생성
+  - 원본 타일 디비를 복제하고 각 타일에 대한 출처 지점 설정
+  - 모든 조각에 대해 왼쪽 상단의 픽셀을 평균 색상으로 선택 > 타일 디비에서 가장 가까운 타일 찾기 > 타일 그림 열고 타일 크기로 조정
+  - JPEG 형식으로 인코딩 > base64문자열로 인코딩 > results.html로 전송
+  - 웹 페이지 자체에 포함된 base64 콘텐츠의 데이터 URL을 사용하여 표시
+  - 데이터 URL은 다른 리소스를 가리키는 일반 URL대신 사용 가능
+  - 데이터 URL은 데이터 자체가 URL에 포함
 ### 9.4.3 동시성 사진 모자이크 웹 어플리케이션
-
+- 웹 어플리케이션은 약 2.25초 내에 151KB JPEG 이미지의 모자이크 생성
+- 동시성을 사용해 성능 향상 가능
+- 새로운 알고리즘
+  - 원래 이미지를 4분할
+  - 동시에 분할된 이미지 처리
+  - 결과를 하나의 모자이크로 결합
+- [예제 9-18 mosaic concurrent](https://github.com/dongsubkim/go-web-programming/tree/main/Chapter_9_Leveraging_Go_Concurrency/9_18_mosaic_concurrent)
+- mosaic 함수
+  - **팬 아웃(fan-out)** 패턴으로 이미지를 자름
+  - 원본 이미지는 네 개의 사분면으로 처리
+  - cut 함수가 익명의 함수로부터 고루틴을 생성하고 채널을 반환
+  - 동시에 여러개의 고루틴을 실행하면서 앱을 동시성 갖추도록 함
+- 주의: 공유되는 리소스가 있는 경우 변경으로 인해 [경쟁 상태(race condition)](https://github.com/dongsubkim/go-web-programming/issues/3)가 발생 가능
+- 경쟁 조건을 없애기 위해 **상호 배제(mutual exclusion)** 사용
+  - 줄여서 **뮤텍스(Mutex)**
+  - 하나의 프로세스만이 크리티컬 섹션(critical section)에 접근 가능
+  - nearest 함수에서 뮤텍스 구현
+- cut 함수
+  - 채널을 만들고 익명 고루틴을 시작하여 결과를 이 채널로 보낸 다음 채널 반환
+  - 채널이 즉시 모자이크 핸들러 함수로 반환 
+  - 완성된 사진 모자이크 세그먼트(segment)는 처리가 완료되면 채널로 전송
+  - 반환하는 채널은 양방향으로 만들었지만 수신 전용 채널로 유형 변환
+- combine 함수
+  - 네 개의 개별 조각으로 잘라 내어 각 조각을 사진 모자이크의 일부로 변환
+  - **팬-인(fan-in)** 패턴을 사용
+  - copy 함수를 정의 후 고루틴으로 사용
+  - 복사 완료에 대해 WaitGroup 사용
+  - select 문을 이용해 먼저 cut에서 도착하는 대로 copy 작업 실행
+  - 모든 채널에서 이미지를 받았는지 확인하기 위해 다중 값 형식(multivalue format)을 사용해 for 루프 중단
+  - 모든 사진 세그먼트를 받았지만 copy작업이 완료 되었는지는 확인 불가
+    - wg.Wait()을 이용해 사진 모자이크 조립이 완료될 때까지 인코딩 차단
+- 성능 향상: 2.25초의 4분의 1인 646 밀리 초
+- 여러 개의 cpu 사용시 최대 10배 이상 (216밀리초) 까지 시간 단축 가능
 ## 9.5 요약
+- Go 웹 서버 자체는 동시 처리 되며 서버에 대한 각 요청은 별도의 고루틴을 수행
+- 동시성은 병렬 처리가 아니며 상호 보완적인 개념으로 동일하지 않음
+  - 동시성은 두 개 이상의 작업이 시작, 실행 및 종료될 때를 고려하며, 같은 시간내에서 이러한 작업은 서로 상호 작용 가능
+  - 병렬 처리는 단순히 동시에 실행되는 작업
+- Go는 두 가지 주요 특징인 고루틴과 채널을 사용해 동시성 지원
+  - 그러나 Go는 병렬 처리를 직접 지원하지는 않음
+- 고루틴은 동시성 프로그램을 작성하는 데 사용되는 반면 채널은 고루틴 간의 통신을 제공하는데 사용
+- 버퍼링되지 않은 채널은 동기식으로 동작, 데이터가 포함됐을 때 차단됨
+- 버퍼링된 채널은 버퍼가 가득 찰 때까지 비동기적
+- select 문을 사용해 여러 채널 중 하나를 선택 가능, 수진 준비가 된 첫 번째 채널 선택
+- WaitGroups는 채널 간 동기화에 사용
+- 동시성 웹 앱은 비동시성 웹 앱과 비교하여 단일 CPU에서도 사용되는 알고리즘에 따라 매우 효과적으로 작동
+- 동시 웹 앱은 잠재적으로 병렬 처리의 이점을 자동으로 얻을 수 있음
